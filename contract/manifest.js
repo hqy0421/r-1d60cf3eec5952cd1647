@@ -1,5 +1,5 @@
 import {
-  FormatError, digest, fields, id, list, namedRows, oneOf, textValue
+  FormatError, digest, fields, id, list, namedRows, oneOf, textValue, unique
 } from "./fields.js";
 import { parseInterval, parseVersion } from "./version.js";
 import { parseSignature, assertValue } from "./abi.js";
@@ -39,16 +39,29 @@ export function readCapability(raw, path) {
   };
 }
 
+function readCallBinding(raw, path) {
+  fields(raw, ["toMember", "fromCall", "fromMember"], path);
+  return {
+    toMember: id(raw.toMember, path + ".toMember"),
+    fromCall: id(raw.fromCall, path + ".fromCall"),
+    fromMember: id(raw.fromMember, path + ".fromMember")
+  };
+}
+
 function readCall(raw, path) {
-  fields(raw, ["id", "port", "capability", "accept", "abi", "sample"], path);
+  fields(raw, ["id", "port", "capability", "accept", "abi", "sample", "bindings"], path);
   const abi = parseSignature(raw.abi, path + ".abi");
+  const bindings = raw.bindings == null ? [] : list(raw.bindings, path + ".bindings", 8)
+    .map((row, index) => readCallBinding(row, path + ".bindings[" + index + "]"));
+  unique(bindings, binding => binding.toMember, path + ".bindings");
   return {
     id: id(raw.id, path + ".id"),
     port: id(raw.port, path + ".port"),
     capability: id(raw.capability, path + ".capability"),
     accept: parseInterval(raw.accept, path + ".accept"),
     abi,
-    sample: assertValue(abi.input, raw.sample, path + ".sample")
+    sample: assertValue(abi.input, raw.sample, path + ".sample"),
+    bindings
   };
 }
 

@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node serve/local.js",
-    "test": "node --test tests/core.test.mjs tests/workflow.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test": "node --test tests/core.test.mjs tests/workflow.test.mjs tests/proof.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:browser:task": "node tests/browser-task.mjs"
   }
 }

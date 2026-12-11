@@ -419,6 +419,64 @@ code {
 .startup h1 + p {
   margin: 12px 0;
 }
+.draft-editor {
+  margin-top: 14px;
+  display: grid;
+  gap: 7px;
+  max-width: 640px;
+}
+.draft-editor .field input {
+  font-size: 1.02rem;
+}
+.binding-note {
+  margin-top: 6px;
+}
+.handoff-hint {
+  margin-top: 10px;
+  max-width: 760px;
+}
+.proof-list-title {
+  margin: 18px 0 4px;
+}
+.proof-title-cell {
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+.proof-sheet {
+  margin-top: 16px;
+  border: 1px solid #e3c98f;
+  border-left: 5px solid #b07d12;
+  border-radius: 12px;
+  padding: 18px 20px;
+  background:
+    repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(176, 125, 18, 0.05) 32px),
+    #fffdf6;
+}
+.proof-sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.proof-title {
+  font-size: clamp(1.7rem, 3.4vw, 2.5rem);
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  color: #2b2110;
+  overflow-wrap: anywhere;
+  padding: 6px 2px 12px;
+  border-bottom: 1px dashed #e3c98f;
+  margin-bottom: 6px;
+}
+.proof-facts {
+  margin: 12px 0;
+}
+.proof-sheet .message {
+  margin: 10px 0 12px;
+}
 @media (max-width: 920px) {
   .columns,
   .columns.history {

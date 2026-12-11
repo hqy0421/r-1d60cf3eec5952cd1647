@@ -17,8 +17,38 @@ function readCall(raw, path) {
   };
 }
 
+function readDrafts(raw, path) {
+  if (raw == null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(path + " · 改稿覆盖需要对象");
+  }
+  const keys = Object.keys(raw);
+  if (keys.length > 24) throw new Error(path + " · 改稿覆盖条目超出上限");
+  const drafts = {};
+  for (const key of keys) {
+    id(key, path + ".drafts." + key);
+    const override = raw[key];
+    if (!override || typeof override !== "object" || Array.isArray(override)) {
+      throw new Error(path + ".drafts." + key + " · 覆盖成员需要对象");
+    }
+    const members = Object.keys(override);
+    if (!members.length || members.length > 24) {
+      throw new Error(path + ".drafts." + key + " · 覆盖成员数量无效");
+    }
+    for (const member of members) {
+      id(member, path + ".drafts." + key + "." + member);
+      const value = override[member];
+      if (value === null || !["string", "number", "boolean"].includes(typeof value)) {
+        throw new Error(path + ".drafts." + key + "." + member + " · 只接受标量改稿值");
+      }
+    }
+    drafts[key] = override;
+  }
+  return drafts;
+}
+
 function readReceipt(raw, path) {
-  fields(raw, ["number", "ticket", "label", "build", "key", "revision", "at", "calls"], path);
+  fields(raw, ["number", "ticket", "label", "build", "key", "revision", "at", "calls", "drafts"], path);
   const calls = list(raw.calls, path + ".calls", 24).map((call, index) => {
     return readCall(call, path + ".calls[" + index + "]");
   });
@@ -31,7 +61,8 @@ function readReceipt(raw, path) {
     key: textValue(raw.key, path + ".key", 400000),
     revision: ordinal(raw.revision, path + ".revision"),
     at: textValue(raw.at, path + ".at"),
-    calls: unique(calls, call => call.id, path)
+    calls: unique(calls, call => call.id, path),
+    drafts: readDrafts(raw.drafts, path)
   };
 }
 

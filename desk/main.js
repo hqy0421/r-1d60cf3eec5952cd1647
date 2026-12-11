@@ -5,6 +5,7 @@ import { ArtifactLoader } from "../runtime/operation.js";
 import { ConfirmationService } from "../runtime/confirm.js";
 import { ConfirmationRegister } from "../runtime/register.js";
 import { HandoffJournal } from "../runtime/handoff.js";
+import { ProofSampleJournal } from "../runtime/proof.js";
 import { DeskModel } from "./model.js";
 import { auditSummary, auditView, compareView } from "./audit-view.js";
 import { confirmationView } from "./confirm-view.js";
@@ -34,7 +35,8 @@ function createDesk() {
   const register = new ConfirmationRegister(window.localStorage);
   const service = new ConfirmationService(ledger, loader, register);
   const journal = new HandoffJournal(window.localStorage);
-  return new DeskModel({ workspace, ledger, loader, register, service, journal });
+  const proofJournal = new ProofSampleJournal(window.localStorage);
+  return new DeskModel({ workspace, ledger, loader, register, service, journal, proofJournal });
 }
 
 function render(model, root) {
@@ -118,6 +120,7 @@ function bind(root, model) {
   root.addEventListener("input", event => {
     if (event.target.id === "operator") model.operator = event.target.value;
     if (event.target.id === "reason") model.reason = event.target.value;
+    if (event.target.id === "draft-title") model.draftTitle = event.target.value;
   });
 
   root.addEventListener("change", event => {
@@ -192,13 +195,24 @@ function bind(root, model) {
       void run(() => model.reconcile());
     } else if (action === "issue-handoff") {
       void run(() => withLock(() => model.handoffs.issue()));
+    } else if (action === "take-proof") {
+      apply(() => model.proofs.take(key));
+    } else if (action === "open-proof") {
+      apply(() => model.proofs.open(key));
+    } else if (action === "close-proof") {
+      apply(() => model.proofs.close());
     } else if (Object.hasOwn(actions, action)) {
       apply(() => actions[action](key));
     }
   });
 
   window.addEventListener("storage", event => {
-    const storageKeys = [model.ledger.storageKey, model.register.storageKey, model.handoffs.journal.storageKey];
+    const storageKeys = [
+      model.ledger.storageKey,
+      model.register.storageKey,
+      model.handoffs.journal.storageKey,
+      model.proofs.journal.storageKey
+    ];
     if (storageKeys.includes(event.key)) {
       if (!model.session.dirty && !model.busy && model.session.stale) model.reloadScope();
       update();

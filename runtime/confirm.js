@@ -1,4 +1,4 @@
-import { appliedPortKey, matchCalls } from "../contract/pin.js";
+import { appliedPortKey, matchCalls, planBindings, resolveCallInput } from "../contract/pin.js";
 import { executePort, implementationFor, reproduceWitness } from "./operation.js";
 import { explainPlan, planTicket } from "./preflight.js";
 
@@ -14,26 +14,32 @@ export class ConfirmationService {
     return planTicket(report, this.ledger.current(report), ticket);
   }
 
-  async confirm(report, ticket) {
+  async confirm(report, ticket, options = {}) {
+    const drafts = options.drafts ?? {};
     const plan = this.prepare(report, ticket);
     if (!plan.ready) {
       return { status: "blocked", reasons: explainPlan(plan), calls: [] };
     }
     const receiptCalls = [];
-    for (const entry of plan.calls) {
+    const runOutputs = new Map();
+    for (let index = 0; index < plan.calls.length; index += 1) {
+      const entry = plan.calls[index];
       try {
         const artifact = await this.loader.get(report.build, entry.row.artifact);
         const port = implementationFor(artifact, entry.permit);
         reproduceWitness(port, entry.row.witness);
+        const bindings = planBindings(entry.call, plan.calls.slice(0, index));
+        const input = resolveCallInput(entry.call, { drafts, outputs: runOutputs, bindings });
         const started = performance.now();
-        const output = executePort(port, entry.call.sample);
+        const output = executePort(port, input);
+        runOutputs.set(entry.id, { output });
         receiptCalls.push({
           id: entry.id,
           port: entry.permit.port,
           capability: entry.permit.capability,
           version: entry.permit.version,
           digest: entry.permit.digest,
-          input: entry.call.sample,
+          input,
           output,
           elapsedMs: Math.round((performance.now() - started) * 100) / 100
         });
@@ -60,7 +66,8 @@ export class ConfirmationService {
       key: report.key,
       revision: plan.revision,
       at: this.clock(),
-      calls: receiptCalls
+      calls: receiptCalls,
+      drafts
     });
     return { status: "confirmed", receipt, reasons: [], calls: receiptCalls };
   }

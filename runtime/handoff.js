@@ -19,7 +19,9 @@ function fillSlot(receipt, slot) {
   if (field.issue) return { issue: slot.label + " · " + field.issue };
   const issue = valueIssue(slot.shape, field.value);
   if (issue) return { issue: slot.label + " · " + issue };
-  return { entry: { ...slot, port: call.port, value: field.value } };
+  // proof 只是模板上“可单独出校对样张”的标记，不进入正式交接值记录。
+  const { proof: _proof, ...slotFields } = slot;
+  return { entry: { ...slotFields, port: call.port, value: field.value } };
 }
 
 export function prepareHandoff(report, approval, receipt, ticket, template) {

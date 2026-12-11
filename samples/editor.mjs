@@ -24,17 +24,25 @@ const capabilities = [
   { id: "editor-count", version: "1.0.0", label: "统计文字", abi: count }
 ];
 
-const call = (id, port, capability, abi, sample, accept = hostRange) => ({
-  id, port, capability, abi, sample, accept
+const call = (id, port, capability, abi, sample, accept = hostRange, bindings = null) => ({
+  id, port, capability, abi, sample, accept,
+  ...(bindings ? { bindings } : {})
 });
 const captionCall = call("prepare-caption", "caption", "editor-caption", caption, { title: "  冬季目录  " });
+// 宽度调用的 caption 成员必须取同一轮标题调用的真实返回，
+// 模板示例里的“冬季目录”只作演示，不能再拿来算本次宽度。
+const layoutCaptionBinding = {
+  toMember: "caption",
+  fromCall: "prepare-caption",
+  fromMember: "caption"
+};
 
 export const host = {
   capabilities,
   handoffs: [{
     id: "layout-editor", label: "标题与版宽", ticket: "layout-review",
     slots: [
-      { id: "title", label: "清理后标题", call: "prepare-caption", member: "caption", shape: text },
+      { id: "title", label: "清理后标题", call: "prepare-caption", member: "caption", shape: text, proof: true },
       { id: "width", label: "显示宽度", call: "measure-layout", member: "width", shape: integer }
     ]
   }],
@@ -44,10 +52,10 @@ export const host = {
       calls: [captionCall]
     },
     {
-      id: "layout-review", label: "标题与排版确认", purpose: "制备标题并核对模板的固定宽度样例",
+      id: "layout-review", label: "标题与排版确认", purpose: "制备本次真实标题，并按同一轮标题计算排版宽度",
       calls: [
         captionCall,
-        call("measure-layout", "layout", "editor-layout", layout, { caption: "冬季目录", scale: 3 })
+        call("measure-layout", "layout", "editor-layout", layout, { caption: "冬季目录", scale: 3 }, hostRange, [layoutCaptionBinding])
       ]
     },
     {

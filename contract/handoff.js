@@ -2,13 +2,15 @@ import { fields, id, namedRows, ordinal, textValue, oneOf, unique } from "./fiel
 import { assertValue, parseShape } from "./abi.js";
 
 function readSlot(raw, path) {
-  fields(raw, ["id", "label", "call", "member", "shape"], path);
+  fields(raw, ["id", "label", "call", "member", "shape", "proof"], path);
+  const proof = raw.proof == null ? false : raw.proof === true;
   return {
     id: id(raw.id, path + ".id"),
     label: textValue(raw.label, path + ".label"),
     call: id(raw.call, path + ".call"),
     member: raw.member === null ? null : id(raw.member, path + ".member"),
-    shape: parseShape(raw.shape, path + ".shape")
+    shape: parseShape(raw.shape, path + ".shape"),
+    ...(proof ? { proof: true } : {})
   };
 }
 

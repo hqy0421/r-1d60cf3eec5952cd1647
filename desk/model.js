@@ -5,15 +5,32 @@ import { projectTicketImpact } from "../approval/impact.js";
 import { classifyReceipt } from "../runtime/confirm.js";
 import { ticketOverview } from "../runtime/preflight.js";
 import { HandoffModel } from "./handoff-model.js";
+import { ProofModel } from "./proof-model.js";
+
+/** 模板演示标题：取交接模板标题栏来源调用的示例输入，作为改稿框初值。 */
+export function defaultDraftTitle(host) {
+  const template = host.handoffs.find(item => item.slots.some(slot => slot.proof === true))
+    ?? host.handoffs[0] ?? null;
+  const slot = template?.slots.find(item => item.proof === true)
+    ?? template?.slots.find(item => item.member === "caption") ?? null;
+  if (!slot) return "";
+  const call = host.tickets.flatMap(ticket => ticket.calls).find(candidate => candidate.id === slot.call);
+  const sample = call?.sample;
+  if (sample && typeof sample === "object" && !Array.isArray(sample) && typeof sample.title === "string") {
+    return sample.title;
+  }
+  return "";
+}
 
 export class DeskModel {
-  constructor({ workspace, ledger, service, register, loader, journal }) {
+  constructor({ workspace, ledger, service, register, loader, journal, proofJournal }) {
     this.workspace = workspace;
     this.ledger = ledger;
     this.service = service;
     this.register = register;
     this.loader = loader;
     this.handoffs = new HandoffModel(this, journal);
+    this.proofs = new ProofModel(this, proofJournal);
     this.buildChoices = [];
     this.report = null;
     this.baseline = null;
@@ -23,6 +40,7 @@ export class DeskModel {
     this.filter = "all";
     this.query = "";
     this.ticketId = "";
+    this.draftTitle = "";
     this.receiptNumber = null;
     this.receiptFilter = "all";
     this.reconciliation = null;
@@ -35,6 +53,7 @@ export class DeskModel {
 
   async open() {
     this.buildChoices = await this.workspace.open();
+    this.draftTitle = defaultDraftTitle(this.workspace.host);
     await this.selectBuild(this.buildChoices[0].id);
   }
 
@@ -50,6 +69,8 @@ export class DeskModel {
     this.baselineId = autoChoice?.id ?? "";
     this.reconciliation = null;
     this.handoffs.reset();
+    this.proofs.reset();
+    this.draftTitle = defaultDraftTitle(this.workspace.host);
     this.report = next;
     this.session = session;
     this.result = null;
@@ -126,10 +147,29 @@ export class DeskModel {
     return ticket ? this.service.prepare(this.report, ticket) : null;
   }
 
+  /**
+   * 把编辑框里的本次改稿标题转换成确认服务的调用覆盖。
+   * 标题栏来源调用的第一个文本输入成员就是标题入参（本仓为 title）；
+   * 留空则不覆盖，仍执行确认单模板演示输入。
+   */
+  draftOptions() {
+    if (typeof this.draftTitle !== "string" || this.draftTitle.length === 0) return {};
+    const host = this.workspace.host;
+    const template = host.handoffs.find(item => item.slots.some(slot => slot.proof === true))
+      ?? host.handoffs[0] ?? null;
+    const slot = template?.slots.find(item => item.proof === true) ?? null;
+    if (!slot) return {};
+    const call = host.tickets.flatMap(ticket => ticket.calls).find(candidate => candidate.id === slot.call);
+    const member = call?.abi?.input?.kind === "record"
+      ? call.abi.input.members.find(candidate => candidate.type === "text")?.id : null;
+    if (!member) return {};
+    return { drafts: { [call.id]: { [member]: this.draftTitle } } };
+  }
+
   async confirm() {
     const ticket = this.activeTicket();
     if (!ticket) throw new Error("宿主未提供确认单");
-    this.result = await this.service.confirm(this.report, ticket);
+    this.result = await this.service.confirm(this.report, ticket, this.draftOptions());
     if (this.result.status === "confirmed") {
       this.receiptNumber = this.result.receipt.number;
     }

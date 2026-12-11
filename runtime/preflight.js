@@ -30,6 +30,30 @@ function checkCall(report, approval, call) {
   };
 }
 
+function bindingIssues(call, preceding) {
+  const issues = [];
+  const inputMembers = call.abi.input.kind === "record"
+    ? call.abi.input.members.map(member => member.id) : [];
+  const precedingById = new Map(preceding.map(entry => [entry.id, entry.call]));
+  for (const binding of call.bindings ?? []) {
+    if (!inputMembers.includes(binding.toMember)) {
+      issues.push("绑定目标成员 " + binding.toMember + " 不在调用输入契约中");
+      continue;
+    }
+    const upstream = precedingById.get(binding.fromCall);
+    if (!upstream) {
+      issues.push("绑定来源调用 " + binding.fromCall + " 不在本单更早的调用中");
+      continue;
+    }
+    const outputMembers = upstream.abi.output.kind === "record"
+      ? upstream.abi.output.members.map(member => member.id) : [];
+    if (!outputMembers.includes(binding.fromMember)) {
+      issues.push("绑定来源 " + binding.fromCall + " 没有输出成员 " + binding.fromMember);
+    }
+  }
+  return issues;
+}
+
 export function planTicket(report, approval, ticket) {
   const problems = [];
   if (!approval) {
@@ -38,6 +62,12 @@ export function planTicket(report, approval, ticket) {
     problems.push("批准记录与当前审计身份不符");
   }
   const calls = ticket.calls.map(call => checkCall(report, approval, call));
+  calls.forEach((entry, index) => {
+    for (const issue of bindingIssues(entry.call, calls.slice(0, index))) {
+      entry.issues.push("bindings · " + issue);
+    }
+    entry.ready = entry.issues.length === 0;
+  });
   return {
     ticket,
     build: report.build,
